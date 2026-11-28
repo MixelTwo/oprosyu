@@ -1,0 +1,16 @@
+services:
+  surveys:
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /app/java
+    volumes:
+      - ./java:/app_src
+      - maven-cache:/root/.m2
+    ports:
+      - "127.0.0.1:8080:8080"
+    command: >
+      sh -c "cp -r /app_src/* /app/java &&
+      mvn clean package &&
+      java -jar target/surveys-1.0.jar --server.address=0.0.0.0"
+
+volumes:
+  maven-cache:
