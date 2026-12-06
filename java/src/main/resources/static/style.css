@@ -78,3 +78,10 @@ button,
 	text-decoration: none;
 	cursor: pointer;
 }
+.secondary {
+	color: #344bb4;
+	background: #edf0ff;
+}
+[hidden] {
+	display: none !important;
+}
