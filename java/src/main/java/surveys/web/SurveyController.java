@@ -7,6 +7,7 @@ import surveys.repository.SurveyRepository;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Map;
+import java.util.HashSet;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -21,6 +22,23 @@ public class SurveyController {
 
     @PostMapping
     public long create(@RequestBody Survey survey) {
+        if (blank(survey.title()) || blank(survey.game()) || blank(survey.build())
+                || survey.description() == null || survey.questions() == null || survey.questions().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        for (QuestionData question : survey.questions()) {
+            if (question == null || blank(question.title()) || blank(question.type()) || question.options() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            }
+            if (List.of("single", "multiple").contains(question.type())) {
+                if (question.options().size() < 2 || question.options().stream().anyMatch(SurveyController::blank)
+                        || new HashSet<>(question.options()).size() != question.options().size()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+                }
+            } else if (!List.of("scale", "text").contains(question.type()) || !question.options().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            }
+        }
         return repository.create(survey);
     }
 
@@ -44,9 +62,11 @@ public class SurveyController {
             if (values == null || values.isEmpty() || (!question.type().equals("multiple") && values.size() != 1)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
             }
+            if (values.stream().anyMatch(SurveyController::blank) || new HashSet<>(values).size() != values.size()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            }
             if (question.type().equals("scale") && !List.of("1", "2", "3", "4", "5").containsAll(values)
-                    || (question.type().equals("single") || question.type().equals("multiple")) && !question.options().containsAll(values)
-                    || values.stream().anyMatch(String::isBlank)) {
+                    || (question.type().equals("single") || question.type().equals("multiple")) && !question.options().containsAll(values)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
             }
         }
@@ -67,6 +87,11 @@ public class SurveyController {
     public boolean delete(@PathVariable long id) {
         repository.delete(id);
         return true;
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.codePoints()
+                .allMatch(codePoint -> Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint));
     }
 }
 

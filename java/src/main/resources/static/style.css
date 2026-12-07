@@ -78,6 +78,10 @@ button,
 	text-decoration: none;
 	cursor: pointer;
 }
+button:disabled {
+	opacity: .65;
+	cursor: default;
+}
 .secondary {
 	color: #344bb4;
 	background: #edf0ff;
