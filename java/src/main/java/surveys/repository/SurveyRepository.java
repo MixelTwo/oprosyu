@@ -16,8 +16,8 @@ public class SurveyRepository {
     }
 
     public List<SurveyItem> list() {
-        return db.query("SELECT * FROM surveys ORDER BY id DESC", (rs, n) ->
-                new SurveyItem(rs.getLong("id"), rs.getString("title"), rs.getString("game"), rs.getString("build"), 0));
+        return db.query("SELECT s.*, (SELECT COUNT(*) FROM submissions WHERE survey_id=s.id) AS count FROM surveys s ORDER BY id DESC", (rs, n) ->
+                new SurveyItem(rs.getLong("id"), rs.getString("title"), rs.getString("game"), rs.getString("build"), rs.getInt("count")));
     }
 
     @Transactional
@@ -52,8 +52,28 @@ public class SurveyRepository {
         return new Survey(id, survey.title(), survey.game(), survey.build(), survey.description(), complete);
     }
 
+    @Transactional
+    public void submit(long id, Map<Long, List<String>> answers) {
+        db.update("INSERT INTO submissions(survey_id) VALUES(?)", id);
+        long submissionId = lastId();
+        for (var answer : answers.entrySet()) {
+            for (String value : answer.getValue()) {
+                db.update("INSERT INTO answers(submission_id,question_id,value) VALUES(?,?,?)",
+                        submissionId, answer.getKey(), value);
+            }
+        }
+    }
+
     public void delete(long id) {
         db.update("DELETE FROM surveys WHERE id=?", id);
+    }
+
+    public List<List<String>> answers(long questionId) {
+        Map<Long, List<String>> grouped = new LinkedHashMap<>();
+        db.query("SELECT submission_id,value FROM answers WHERE question_id=? ORDER BY submission_id", rs -> {
+            grouped.computeIfAbsent(rs.getLong("submission_id"), key -> new ArrayList<>()).add(rs.getString("value"));
+        }, questionId);
+        return new ArrayList<>(grouped.values());
     }
 
     private long lastId() {
